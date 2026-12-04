@@ -139,7 +139,7 @@ TEXT = {
         "game_folder": "Game folder",
         "game_folder_help": "The folder that holds romfs\\index.json and romfs\\romfs.bin.",
         "browse": "Browse...",
-        "ready": "Game files found: {path}",
+        "ready": "Folder found: {path}",
         "not_ready": "This folder has no game files yet.",
         "presets": "Presets",
         "presets_help": "Pick what to generate. Each one becomes its own mod folder.",
@@ -178,7 +178,7 @@ TEXT = {
         "game_folder": "Pasta do jogo",
         "game_folder_help": "A pasta que contém romfs\\index.json e romfs\\romfs.bin.",
         "browse": "Procurar...",
-        "ready": "Arquivos do jogo encontrados: {path}",
+        "ready": "Pasta encontrada: {path}",
         "not_ready": "Esta pasta ainda não tem os arquivos do jogo.",
         "presets": "Predefinições",
         "presets_help": "Escolha o que gerar. Cada uma vira sua própria pasta de mod.",
@@ -217,7 +217,7 @@ TEXT = {
         "game_folder": "Carpeta del juego",
         "game_folder_help": "La carpeta que contiene romfs\\index.json y romfs\\romfs.bin.",
         "browse": "Buscar...",
-        "ready": "Archivos del juego encontrados: {path}",
+        "ready": "Carpeta encontrada: {path}",
         "not_ready": "Esta carpeta todavía no tiene los archivos del juego.",
         "presets": "Preajustes",
         "presets_help": "Elige qué generar. Cada uno será su propia carpeta de mod.",
@@ -715,6 +715,8 @@ def make_styles(root):
                     font=("Segoe UI", 9))
     style.configure("MutedCard.TLabel", background=CARD, foreground=MUTED,
                     font=("Segoe UI", 9))
+    style.configure("ReadyCard.TLabel", background=CARD, foreground="#107c10",
+                    font=("Segoe UI", 9, "bold"))
     style.configure("Title.TLabel", background=BG, foreground=TEXT_COLOR,
                     font=("Segoe UI", 17, "bold"))
     style.configure("Sub.TLabel", background=BG, foreground=MUTED,
@@ -922,7 +924,8 @@ class ClarityApp(object):
         # actions
         actions = tk.Frame(body, bg=BG)
         actions.pack(fill="x", pady=(0, 8))
-        self.generate_button = ttk.Button(actions, command=self.generate)
+        self.generate_button = ttk.Button(actions, command=self.generate,
+                                          style="Accent.TButton")
         self.generate_button.pack(side="left")
         self.open_button = ttk.Button(actions, command=self.open_mods)
         self.open_button.pack(side="left", padx=(8, 0))
@@ -991,9 +994,12 @@ class ClarityApp(object):
     def _update_game_status(self):
         selected = self.game_var.get().strip()
         if game_ready(selected):
-            self.game_status.config(text=self.lang.t("ready", path=os.path.join(selected, "romfs")))
+            game_dir, _ = resolve_game(selected)
+            self.game_status.config(text=self.lang.t("ready", path=game_dir),
+                                    style="ReadyCard.TLabel")
         else:
-            self.game_status.config(text=self.lang.t("not_ready"))
+            self.game_status.config(text=self.lang.t("not_ready"),
+                                    style="MutedCard.TLabel")
 
     def _update_preview(self):
         """The original on the left; the strongest selected preset on the right."""

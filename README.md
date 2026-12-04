@@ -197,8 +197,9 @@ That's it — nothing is copied into the game until you click **Generate mods**.
 1. **Close the game.** The tool refuses to write while `totk.exe` is running.
 2. Open **`run.bat`**.
 3. Check the **Game folder** field. It defaults to `C:\Zelda TotK`; use
-   **Browse…** if your installation lives elsewhere. The line under the field
-   turns green when `romfs\index.json` and `romfs\romfs.bin` are found.
+   **Browse…** if your installation lives elsewhere. The status at the
+   top-right of the Game folder card turns green when `romfs\index.json` and
+   `romfs\romfs.bin` are found.
 4. Tick the presets you want (all three are ticked by default) and leave
    **Also apply to the caves (CavePalette)** ticked unless you only want the
    surface changed.
