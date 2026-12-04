@@ -58,6 +58,7 @@ import ctypes
 import hashlib
 import json
 import os
+import queue
 import shutil
 import struct
 import sys
@@ -306,8 +307,46 @@ class PROCESSENTRY32W(ctypes.Structure):
     ]
 
 
-def process_is_running(exe_name=GAME_EXE):
-    """True when a program with that name runs on this computer."""
+PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+
+
+def _process_image(kernel32, pid):
+    """The full path of a running process, or None when Windows hides it."""
+    kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+    kernel32.OpenProcess.restype = wintypes.HANDLE
+    kernel32.QueryFullProcessImageNameW.argtypes = [
+        wintypes.HANDLE, wintypes.DWORD, wintypes.LPWSTR,
+        ctypes.POINTER(wintypes.DWORD)]
+    kernel32.QueryFullProcessImageNameW.restype = wintypes.BOOL
+    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+    handle = kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, pid)
+    if not handle:
+        return None
+    try:
+        size = wintypes.DWORD(32768)
+        buffer = ctypes.create_unicode_buffer(size.value)
+        if kernel32.QueryFullProcessImageNameW(handle, 0, buffer,
+                                               ctypes.byref(size)):
+            return buffer.value
+        return None
+    finally:
+        kernel32.CloseHandle(handle)
+
+
+def _inside(path, folder):
+    """True when path is a file inside folder (Windows path comparison)."""
+    try:
+        path = os.path.normcase(os.path.abspath(path))
+        folder = os.path.normcase(os.path.abspath(folder))
+        if folder.endswith(os.sep):
+            return path.startswith(folder)
+        return path.startswith(folder + os.sep)
+    except Exception:
+        return False
+
+
+def process_is_running(exe_name=GAME_EXE, game_dir=None):
+    """True when the game, or any program running from game_dir, is active."""
     if os.name != "nt":
         return False
     try:
@@ -316,15 +355,20 @@ def process_is_running(exe_name=GAME_EXE):
         snapshot = kernel32.CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0)
         if snapshot in (None, wintypes.HANDLE(-1).value):
             return False
+        own_pid = os.getpid()
+        wanted = exe_name.lower()
         try:
             entry = PROCESSENTRY32W()
             entry.dwSize = ctypes.sizeof(PROCESSENTRY32W)
             if not kernel32.Process32FirstW(snapshot, ctypes.byref(entry)):
                 return False
-            wanted = exe_name.lower()
             while True:
                 if entry.szExeFile.lower() == wanted:
                     return True
+                if game_dir and entry.th32ProcessID != own_pid:
+                    image = _process_image(kernel32, entry.th32ProcessID)
+                    if image and _inside(image, game_dir):
+                        return True
                 if not kernel32.Process32NextW(snapshot, ctypes.byref(entry)):
                     return False
         finally:
@@ -720,7 +764,7 @@ class ClarityApp(object):
         self.preset_vars = dict((p.key, tk.BooleanVar(value=True)) for p in PRESETS)
         self.caves_var = tk.BooleanVar(value=True)
         self.status_var = tk.StringVar()
-        self.queue = []
+        self.queue = queue.Queue()
         self.busy = False
         self.worker_done = False
 
@@ -1001,16 +1045,19 @@ class ClarityApp(object):
         self._retranslate()
 
     def log(self, text):
-        self.queue.append(str(text))
+        self.queue.put(str(text))
 
     def _poll(self):
-        while self.queue:
-            text = self.queue.pop(0)
+        while True:
+            try:
+                text = self.queue.get_nowait()
+            except queue.Empty:
+                break
             self.log_text.config(state="normal")
             self.log_text.insert("end", text + "\n")
             self.log_text.see("end")
             self.log_text.config(state="disabled")
-        if self.busy and self.worker_done and not self.queue:
+        if self.busy and self.worker_done and self.queue.empty():
             self.busy = False
             self.worker_done = False
             self.progress.stop()
@@ -1029,12 +1076,12 @@ class ClarityApp(object):
         if not presets:
             self.status_label.config(text=self.lang.t("no_preset"))
             return
-        if process_is_running(GAME_EXE):
+        game_dir, _ = resolve_game(selected)
+        if process_is_running(GAME_EXE, game_dir):
             self.status_label.config(text=self.lang.t("game_running"))
             self.log(self.lang.t("game_running"))
             return
 
-        game_dir, _ = resolve_game(selected)
         caves = self.caves_var.get()
         self.busy = True
         self.worker_done = False
@@ -1467,10 +1514,10 @@ def main(argv=None):
         if not presets:
             print("no known preset")
             return 2
-        if process_is_running(GAME_EXE):
+        game_dir, _ = resolve_game(args.game)
+        if process_is_running(GAME_EXE, game_dir):
             print(lang.t("game_running"))
             return 3
-        game_dir, _ = resolve_game(args.game)
         written = generate(game_dir, presets, caves=not args.no_caves, lang=lang,
                            log=lambda text: print(text))
         print(lang.t("done", count=len(written)))
