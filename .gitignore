@@ -1,0 +1,12 @@
+# Bundled Python runtime: rebuilt locally with package.ps1, never committed
+python/
+
+# Python caches
+__pycache__/
+*.pyc
+
+# Scratch and temporary files
+*.tmp
+
+# Release archives
+*.zip
