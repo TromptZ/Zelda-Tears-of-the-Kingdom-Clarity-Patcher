@@ -278,7 +278,7 @@ def detect_language():
     except Exception:
         return "en"
     primary = langid & 0x3FF
-    if primary == 0x0C:          # Portuguese
+    if primary == 0x16:          # Portuguese
         return "pt"
     if primary == 0x0A:          # Spanish
         return "es"
