@@ -369,7 +369,8 @@ the same license.
 - [Zelda: Tears of the Kingdom Save Manager](https://github.com/TromptZ/Zelda-Tears-of-the-Kingdom-Save-Manager)
   — back up, restore and move your saves between installs and emulators.
 - [TotK 2K Texture Pack Patcher (6–8 GB VRAM)](https://gamebanana.com/tools/25209)
-  — a higher-resolution texture pack for setups with plenty of VRAM.
+— optimizes and downscales the 2K texture pack so GPUs with 6–8 GB of VRAM can run it smoothly without crashing.
+
 
 ---
 
