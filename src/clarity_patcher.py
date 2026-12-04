@@ -774,7 +774,19 @@ class ClarityApp(object):
         self._retranslate()
         self.game_var.trace_add("write",
                                 lambda *args: self._update_game_status())
+        self._fit_to_screen()
         self.root.after(120, self._poll)
+
+    def _fit_to_screen(self):
+        """Keep the window inside the visible screen area, no clipping."""
+        try:
+            self.root.update_idletasks()
+            need = int(self.root.winfo_reqheight())
+            screen = int(self.root.winfo_screenheight())
+            if screen > 0 and need > screen - 40:
+                self.root.geometry("860x%d" % max(600, screen - 40))
+        except Exception:
+            pass
 
     # -- layout -----------------------------------------------------------
     def _guess_game_dir(self):
