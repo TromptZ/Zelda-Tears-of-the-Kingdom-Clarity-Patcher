@@ -40,6 +40,9 @@ jobs:
             --add-data "assets:assets" \
             src/clarity_patcher.py
 
+      - name: Run packaged selftest
+        run: ./dist/TotK_Clarity_Patcher --selftest
+
       - name: Package release archive
         run: |
           mkdir -p pkg/TotK_Clarity_Patcher
