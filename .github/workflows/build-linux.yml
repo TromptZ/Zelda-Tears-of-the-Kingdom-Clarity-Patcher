@@ -13,13 +13,13 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Install Python 3.14
         run: |
           sudo add-apt-repository -y ppa:deadsnakes/ppa
           sudo apt-get update
-          sudo apt-get install -y python3.14 python3.14-venv python3.14-tk binutils
+          sudo apt-get install -y python3.14 python3.14-venv python3.14-tk libpython3.14 binutils
 
       - name: Create virtual environment
         run: |
