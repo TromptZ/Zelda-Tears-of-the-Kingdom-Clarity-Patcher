@@ -1,0 +1,57 @@
+name: Build Linux
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-linux:
+    name: Linux x86_64
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Python 3.14
+        run: |
+          sudo add-apt-repository -y ppa:deadsnakes/ppa
+          sudo apt-get update
+          sudo apt-get install -y python3.14 python3.14-venv python3.14-tk binutils
+
+      - name: Create virtual environment
+        run: |
+          python3.14 -m venv .venv
+          .venv/bin/python -m pip install --upgrade pip
+          .venv/bin/python -m pip install pyinstaller
+
+      - name: Run selftest
+        run: .venv/bin/python src/clarity_patcher.py --selftest
+
+      - name: Build executable
+        run: |
+          .venv/bin/pyinstaller \
+            --onefile \
+            --noconsole \
+            --name TotK_Clarity_Patcher \
+            --paths src \
+            --add-data "assets:assets" \
+            src/clarity_patcher.py
+
+      - name: Package release archive
+        run: |
+          mkdir -p pkg/TotK_Clarity_Patcher
+          cp dist/TotK_Clarity_Patcher pkg/TotK_Clarity_Patcher/
+          cp README.md LICENSE pkg/TotK_Clarity_Patcher/
+          chmod +x pkg/TotK_Clarity_Patcher/TotK_Clarity_Patcher
+          tar -C pkg -czf TotK_Clarity_Patcher_v1.0.0_Linux_x86_64.tar.gz TotK_Clarity_Patcher
+          sha256sum TotK_Clarity_Patcher_v1.0.0_Linux_x86_64.tar.gz
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: TotK_Clarity_Patcher_v1.0.0_Linux_x86_64
+          path: TotK_Clarity_Patcher_v1.0.0_Linux_x86_64.tar.gz
+          if-no-files-found: error

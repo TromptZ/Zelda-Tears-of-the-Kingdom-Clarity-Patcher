@@ -61,16 +61,29 @@ import os
 import queue
 import shutil
 import struct
+import subprocess
 import sys
 import tempfile
 import threading
 import time
-from ctypes import wintypes
+
+try:                                  # Windows only; Linux has no wintypes.
+    from ctypes import wintypes
+except (ImportError, ValueError):     # pragma: no cover - depends on the OS
+    wintypes = None
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
-ASSETS_DIR = os.path.join(os.path.dirname(HERE), "assets")
+
+
+def resource_path(rel):
+    """A bundled file, from the sources or from a one-file PyInstaller build."""
+    base = getattr(sys, "_MEIPASS", os.path.dirname(HERE))
+    return os.path.join(base, rel)
+
+
+ASSETS_DIR = resource_path("assets")
 
 import byml_v7
 import sarc
@@ -79,7 +92,8 @@ VERSION = "1.0.0"
 APP_NAME = "TotK Clarity Patcher"
 STATE_NAME = "_clarity_patcher.json"
 MANIFEST_NAME = "manifest.tsv"
-DEFAULT_GAME_DIR = r"C:\Zelda TotK"
+DEFAULT_GAME_DIR = (r"C:\Zelda TotK" if os.name == "nt"
+                    else os.path.expanduser("~/Zelda TotK"))
 GAME_EXE = "totk.exe"
 
 ENV_PACK = "Pack/EnvPalette.pack.zs"
@@ -273,7 +287,15 @@ class Lang(object):
 
 
 def detect_language():
-    """The language of Windows, on its first run."""
+    """The language of Windows, or the locale of a Linux desktop."""
+    if os.name != "nt":
+        locale = (os.environ.get("LC_ALL")
+                  or os.environ.get("LANG") or "").lower()
+        if locale.startswith("pt"):
+            return "pt"
+        if locale.startswith("es"):
+            return "es"
+        return "en"
     try:
         langid = ctypes.windll.kernel32.GetUserDefaultUILanguage()
     except Exception:
@@ -292,19 +314,21 @@ def detect_language():
 TH32CS_SNAPPROCESS = 0x00000002
 
 
-class PROCESSENTRY32W(ctypes.Structure):
-    _fields_ = [
-        ("dwSize", wintypes.DWORD),
-        ("cntUsage", wintypes.DWORD),
-        ("th32ProcessID", wintypes.DWORD),
-        ("th32DefaultHeapID", ctypes.POINTER(ctypes.c_ulong)),
-        ("th32ModuleID", wintypes.DWORD),
-        ("cntThreads", wintypes.DWORD),
-        ("th32ParentProcessID", wintypes.DWORD),
-        ("pcPriClassBase", ctypes.c_long),
-        ("dwFlags", wintypes.DWORD),
-        ("szExeFile", wintypes.WCHAR * 260),
-    ]
+if wintypes is not None:
+
+    class PROCESSENTRY32W(ctypes.Structure):
+        _fields_ = [
+            ("dwSize", wintypes.DWORD),
+            ("cntUsage", wintypes.DWORD),
+            ("th32ProcessID", wintypes.DWORD),
+            ("th32DefaultHeapID", ctypes.POINTER(ctypes.c_ulong)),
+            ("th32ModuleID", wintypes.DWORD),
+            ("cntThreads", wintypes.DWORD),
+            ("th32ParentProcessID", wintypes.DWORD),
+            ("pcPriClassBase", ctypes.c_long),
+            ("dwFlags", wintypes.DWORD),
+            ("szExeFile", wintypes.WCHAR * 260),
+        ]
 
 
 PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
@@ -1129,7 +1153,10 @@ class ClarityApp(object):
         try:
             if not os.path.isdir(path):
                 os.makedirs(path, exist_ok=True)
-            os.startfile(path)
+            if os.name == "nt":
+                os.startfile(path)
+            else:
+                subprocess.Popen(["xdg-open", path])
         except Exception:
             self.log(self.lang.t("failed", reason=path))
 
